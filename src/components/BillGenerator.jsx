@@ -12,12 +12,16 @@ import {
   RotateCcw,
   CheckSquare,
   Square,
+  FolderOpen,
+  ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 
 export default function BillGenerator({ services }) {
   const [editingBillId, setEditingBillId] = useState(null);
   const [customerName, setCustomerName] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
+  const [whatsappAppType, setWhatsappAppType] = useState("personal"); // personal or business
 
   const getFormattedDate = (dateObj = new Date()) => {
     const d = String(dateObj.getDate()).padStart(2, "0");
@@ -27,8 +31,6 @@ export default function BillGenerator({ services }) {
   };
 
   const [billDate, setBillDate] = useState(getFormattedDate());
-
-  // Bill Number starting from sequential 0 or counter
   const [billNo, setBillNo] = useState(() => {
     const history = JSON.parse(
       localStorage.getItem("shiv_radium_bills") || "[]",
@@ -58,10 +60,13 @@ export default function BillGenerator({ services }) {
     return JSON.parse(localStorage.getItem("shiv_radium_bills") || "[]");
   });
 
+  // Customer Group View State
+  const [activeCustomerFolder, setActiveCustomerFolder] = useState(null);
+
   const calculateRowAmount = (row, srv) => {
     if (!srv) return Number(row.rate) * Number(row.qty || 1);
     const rate = Number(row.rate) || 0;
-    const qty = Number(row.qty) || 1;
+    const qty = Number(row.qty || 1);
     if (srv.calcType === "fixed") {
       return rate * (srv.id === "srv-1" || srv.id === "srv-2" ? 1 : qty);
     } else if (srv.calcType === "quantity") {
@@ -141,6 +146,7 @@ export default function BillGenerator({ services }) {
   };
 
   const saveCurrentBillRecord = () => {
+    const trimmedName = customerName.trim() || "सामान्य ग्राहक";
     const itemsDescription = rows
       .map((r) => {
         const srv = services.find((s) => s.id === r.serviceId);
@@ -152,21 +158,19 @@ export default function BillGenerator({ services }) {
 
     const billRecord = {
       id: editingBillId || billNo,
-      customerName: customerName || "सामान्य ग्राहक",
+      customerName: trimmedName,
       customerMobile: customerMobile || "-",
       items: itemsDescription,
       rawRows: rows,
       paymentMode,
+      whatsappAppType,
       rawTotal,
       agreedAmount: agreedAmount !== "" ? Number(agreedAmount) : null,
       total: finalPayable,
       jama: Number(jamaAmount),
       baki: bakiAmount > 0 ? bakiAmount : 0,
       date: billDate,
-      month: new Date().toLocaleString("en-US", {
-        month: "long",
-        year: "numeric",
-      }),
+      timestamp: Date.now(),
     };
 
     let updatedHistory;
@@ -204,8 +208,15 @@ export default function BillGenerator({ services }) {
         `तपशील: ${savedBill.items}%0A` +
         discountLine +
         `जमा: ₹${jamaAmount} (${paymentMode})%0A` +
-        `बाकी: ₹${savedBill.baki}%0A%0A_धन्यवाद! पुन्हा भेट द्या._`;
-      window.open(`https://wa.me/91${customerMobile}?text=${waText}`, "_blank");
+        `बाकी: ₹${savedBill.baki}%0A` +
+        `पाठवले मार्फत: ${whatsappAppType === "business" ? "WhatsApp Business" : "Personal WhatsApp"}%0A%0A_धन्यवाद! पुन्हा भेट द्या._`;
+
+      const domain =
+        whatsappAppType === "business" ? "wa.me" : "api.whatsapp.com";
+      window.open(
+        `https://${domain}/send?phone=91${customerMobile}&text=${waText}`,
+        "_blank",
+      );
     } else {
       alert("कृपया ग्राहकाचा १० अंकी मोबाईल नंबर प्रविष्ट करा!");
     }
@@ -222,6 +233,7 @@ export default function BillGenerator({ services }) {
     setCustomerMobile(bill.customerMobile === "-" ? "" : bill.customerMobile);
     setBillDate(bill.date || getFormattedDate());
     setPaymentMode(bill.paymentMode || "Cash");
+    setWhatsappAppType(bill.whatsappAppType || "personal");
     setAgreedAmount(
       bill.agreedAmount !== null && bill.agreedAmount !== undefined
         ? bill.agreedAmount
@@ -231,6 +243,7 @@ export default function BillGenerator({ services }) {
     if (bill.rawRows && bill.rawRows.length > 0) {
       setRows(bill.rawRows);
     }
+    setActiveCustomerFolder(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -263,6 +276,30 @@ export default function BillGenerator({ services }) {
     setSelectedIds([]);
   };
 
+  // Group bills by Customer Name (Smart Grouping / Folder)
+  const customerGroups = billHistory.reduce((acc, bill) => {
+    const name = bill.customerName || "सामान्य ग्राहक";
+    if (!acc[name]) {
+      acc[name] = {
+        name,
+        mobile: bill.customerMobile,
+        bills: [],
+        totalAmount: 0,
+        totalBaki: 0,
+      };
+    }
+    acc[name].bills.push(bill);
+    acc[name].totalAmount += Number(bill.total || 0);
+    acc[name].totalBaki += Number(bill.baki || 0);
+    return acc;
+  }, {});
+
+  const groupList = Object.values(customerGroups).filter(
+    (g) =>
+      g.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      g.mobile.includes(searchQuery),
+  );
+
   const filteredBills = billHistory.filter(
     (b) =>
       b.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -293,10 +330,10 @@ export default function BillGenerator({ services }) {
 
       <div className="bg-white border border-slate-300 p-5 rounded-2xl no-print space-y-4 shadow-sm">
         <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-          <User className="w-4 h-4 text-amber-600" /> ग्राहकाची माहिती व पेमेंट
-          मोड
+          <User className="w-4 h-4 text-amber-600" /> ग्राहकाची माहिती, पेमेंट
+          मोड व WhatsApp मोड
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               ग्राहकाचे नाव
@@ -340,15 +377,16 @@ export default function BillGenerator({ services }) {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              दिनांक (DD-MM-YYYY)
+              WhatsApp पाठवण्याचा मार्ग
             </label>
-            <input
-              type="text"
-              value={billDate}
-              onChange={(e) => setBillDate(e.target.value)}
-              placeholder="DD-MM-YYYY"
+            <select
+              value={whatsappAppType}
+              onChange={(e) => setWhatsappAppType(e.target.value)}
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
-            />
+            >
+              <option value="personal">Personal WhatsApp (साधे)</option>
+              <option value="business">WhatsApp Business</option>
+            </select>
           </div>
         </div>
       </div>
@@ -358,7 +396,7 @@ export default function BillGenerator({ services }) {
         className="bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-4 border-black relative font-sans"
         id="printable-bill"
       >
-        {/* Top Header with Spaced Shri Ganesh & Perfectly Aligned No/Date */}
+        {/* Top Header */}
         <div className="border-b-2 border-black pb-5 mb-6 pt-2">
           <div className="text-center space-y-2 mb-4">
             <p className="text-xs font-serif italic text-black font-bold pb-1">
@@ -397,9 +435,15 @@ export default function BillGenerator({ services }) {
                 "____________________________________________________"}
             </span>
           </div>
-          <span className="text-xs font-black bg-slate-100 border border-black px-3 py-1 rounded">
-            Payment: {paymentMode}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-black bg-slate-100 border border-black px-2.5 py-1 rounded">
+              Mode: {paymentMode}
+            </span>
+            <span className="text-xs font-bold bg-emerald-50 border border-black px-2.5 py-1 rounded text-emerald-800">
+              Via:{" "}
+              {whatsappAppType === "business" ? "WA Business" : "Personal WA"}
+            </span>
+          </div>
         </div>
 
         {/* Items Table */}
@@ -614,37 +658,27 @@ export default function BillGenerator({ services }) {
           className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-4 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 text-sm cursor-pointer"
         >
           <MessageSquare className="w-4 h-4 stroke-[2.5]" /> WhatsApp पाठवा &
-          प्रिंट काढा
+          प्रिंट काढा (
+          {whatsappAppType === "business" ? "WA Business" : "Personal WA"})
         </button>
       </div>
 
-      {/* --- CUSTOMER BILL HISTORY & SEARCH SECTION --- */}
+      {/* --- SMART CUSTOMER GROUP / FOLDER HISTORY SECTION --- */}
       <div className="bg-white border border-slate-300 rounded-3xl p-6 space-y-4 shadow-md no-print mt-10">
+        {/* Header & Search */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <History className="w-5 h-5 text-amber-600" /> कस्टमर बिल हिस्ट्री
-              ({billHistory.length})
+              <FolderOpen className="w-5 h-5 text-amber-600" /> ग्राहकांच्या
+              फाईल्स / ग्रुप्स ({Object.keys(customerGroups).length})
             </h3>
-            {filteredBills.length > 0 && (
+            {activeCustomerFolder && (
               <button
-                onClick={toggleSelectAll}
-                className="text-xs font-bold text-slate-700 hover:text-slate-950 flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-300 cursor-pointer"
+                onClick={() => setActiveCustomerFolder(null)}
+                className="text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-3 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
               >
-                {selectedIds.length === filteredBills.length ? (
-                  <CheckSquare className="w-3.5 h-3.5 text-amber-600" />
-                ) : (
-                  <Square className="w-3.5 h-3.5" />
-                )}
-                Select All
-              </button>
-            )}
-            {selectedIds.length > 0 && (
-              <button
-                onClick={handleDeleteSelected}
-                className="text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Delete ({selectedIds.length})
+                <ArrowLeft className="w-3.5 h-3.5" /> सर्व ग्राहकांच्या
+                फाईल्सकडे जा
               </button>
             )}
           </div>
@@ -657,89 +691,134 @@ export default function BillGenerator({ services }) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ग्राहकाचे नाव किंवा मोबाईल नंबरने शोधा..."
+              placeholder="ग्राहक किंवा मोबाईल नंबर शोधा..."
               className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 focus:outline-none focus:border-amber-600 font-bold"
             />
           </div>
         </div>
 
-        {filteredBills.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-6">
-            कोणतीही बिल हिस्ट्री सापडली नाही.
-          </p>
-        ) : (
-          <div className="divide-y divide-slate-200 max-h-[450px] overflow-y-auto">
-            {filteredBills.map((b) => {
-              const isChecked = selectedIds.includes(b.id);
-              return (
+        {/* If Customer Folder is Clicked, Show Their Specific Bills */}
+        {activeCustomerFolder ? (
+          <div className="space-y-4">
+            <div className="bg-amber-50 border border-amber-300 p-4 rounded-2xl flex items-center justify-between">
+              <div>
+                <h4 className="font-black text-slate-950 text-base">
+                  📁 ग्राहक फाईल: {activeCustomerFolder}
+                </h4>
+                <p className="text-xs text-slate-700 font-medium">
+                  मोबाईल: {customerGroups[activeCustomerFolder]?.mobile || "-"}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs font-bold text-slate-700">
+                  एकूण काम:{" "}
+                  <span className="font-black text-slate-950">
+                    ₹{customerGroups[activeCustomerFolder]?.totalAmount}
+                  </span>
+                </p>
+                <p className="text-xs font-bold text-rose-600">
+                  एकूण बाकी: ₹{customerGroups[activeCustomerFolder]?.totalBaki}
+                </p>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-200 max-h-[400px] overflow-y-auto">
+              {customerGroups[activeCustomerFolder]?.bills.map((b) => (
                 <div
                   key={b.id}
-                  className={`py-3.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl transition ${isChecked ? "bg-amber-50" : "hover:bg-slate-50"}`}
+                  className="py-3 px-3 flex items-center justify-between gap-3 hover:bg-slate-50 rounded-xl transition"
                 >
-                  <div className="flex items-start gap-3">
-                    <button
-                      onClick={() => toggleSelectOne(b.id)}
-                      className="mt-1 text-slate-600 hover:text-amber-600 cursor-pointer"
-                    >
-                      {isChecked ? (
-                        <CheckSquare className="w-4 h-4 text-amber-600" />
-                      ) : (
-                        <Square className="w-4 h-4" />
-                      )}
-                    </button>
-                    <div>
-                      <button
-                        onClick={() => handleEditHistoryBill(b)}
-                        className="font-black text-slate-950 hover:text-amber-600 text-sm text-left underline decoration-amber-400 cursor-pointer"
-                      >
-                        {b.customerName}{" "}
-                        <span className="text-xs font-semibold text-slate-600 no-underline">
-                          ({b.customerMobile})
-                        </span>
-                      </button>
-                      <p className="text-xs text-slate-700 mt-0.5">{b.items}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
-                        बिल नं: {b.id} | दिनांक: {b.date} | मोड:{" "}
-                        <span className="text-emerald-700 font-bold">
-                          {b.paymentMode}
-                        </span>
-                      </p>
-                    </div>
+                  <div>
+                    <p className="font-black text-slate-900 text-sm">
+                      बिल नं: {b.id}{" "}
+                      <span className="text-xs text-slate-500 font-semibold">
+                        ({b.date})
+                      </span>
+                    </p>
+                    <p className="text-xs text-slate-700">{b.items}</p>
+                    <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
+                      मोड: {b.paymentMode} | Via:{" "}
+                      {b.whatsappAppType === "business"
+                        ? "WA Business"
+                        : "Personal"}
+                    </p>
                   </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-4 pl-7 sm:pl-0">
+                  <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className="text-sm font-black text-slate-950">
-                        ठरले: ₹{b.total}{" "}
-                        <span className="text-[11px] font-semibold text-emerald-700">
-                          (जमा: ₹{b.jama})
-                        </span>
+                        ₹{b.total}
                       </p>
                       <p className="text-xs font-extrabold text-rose-600">
                         बाकी: ₹{b.baki}
                       </p>
                     </div>
-
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => handleEditHistoryBill(b)}
                         className="bg-amber-100 hover:bg-amber-200 text-amber-900 p-2 rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
-                        title="बिल एडिट करा"
+                        title="एडिट करा"
                       >
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </button>
                       <button
                         onClick={() => handleDeleteSingle(b.id)}
                         className="bg-rose-100 hover:bg-rose-200 text-rose-700 p-2 rounded-xl cursor-pointer"
-                        title="डिलीट करा"
+                        title="डिलिट करा"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          </div>
+        ) : /* Main Customer Folder List */
+        groupList.length === 0 ? (
+          <p className="text-xs text-slate-500 text-center py-6">
+            कोणतीही कस्टमर फाईल सापडली नाही.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[450px] overflow-y-auto p-1">
+            {groupList.map((group) => (
+              <div
+                key={group.name}
+                onClick={() => setActiveCustomerFolder(group.name)}
+                className="bg-white border-2 border-slate-200 hover:border-amber-500 p-4 rounded-2xl shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between space-y-3 group"
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="text-[10px] font-black bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full uppercase">
+                      {group.bills.length} बिले
+                    </span>
+                    <h4 className="font-black text-slate-950 text-base mt-1.5 group-hover:text-amber-600 transition">
+                      {group.name}
+                    </h4>
+                    <p className="text-xs text-slate-500 font-medium">
+                      मोबाईल: {group.mobile}
+                    </p>
+                  </div>
+                  <div className="bg-amber-100 text-amber-800 p-2 rounded-xl group-hover:bg-amber-500 group-hover:text-slate-950 transition">
+                    <ChevronRight className="w-4 h-4" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                  <div>
+                    <span className="text-slate-500">एकूण:</span>{" "}
+                    <span className="font-black text-slate-900">
+                      ₹{group.totalAmount}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">बाकी:</span>{" "}
+                    <span className="font-black text-rose-600">
+                      ₹{group.totalBaki}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
