@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Navbar from "./components/Navbar";
 import ShopDetailsModal from "./components/ShopDetailsModal";
 import RateCalculator from "./components/RateCalculator";
@@ -16,8 +16,9 @@ import {
   FileText,
   BookOpen,
   Settings,
+  Sparkles,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 export default function App() {
   const [isOwnerLoggedIn, setIsOwnerLoggedIn] = useState(() => {
@@ -35,6 +36,33 @@ export default function App() {
     const saved = localStorage.getItem("shiv_radium_services");
     return saved ? JSON.parse(saved) : INITIAL_SERVICES;
   });
+
+  // Magical Slide Show Banners for Home Page
+  const slides = [
+    {
+      title: "डिजिटल फ्लेक्स & स्टार बॅनर प्रिंटींग",
+      desc: "आकर्षक डिझाईन्स आणि हाय-क्वालिटी प्रिंटिंग योग्य दरात.",
+      tag: "Popular Service",
+    },
+    {
+      title: "पोकरा 2.0 शेतकरी योजना पोस्टर्स & अर्ज",
+      desc: "शासकीय योजनांचे अर्ज आणि डिजिटल पब्लिसिटी.",
+      tag: "Govt Schemes",
+    },
+    {
+      title: "अर्जंट पासपोर्ट फोटो (फक्त ५ मिनिटांत)",
+      desc: "स्टुडिओमध्ये उच्च दर्जाची फोटोग्राफी व इन्स्टंट प्रिंट.",
+      tag: "Instant Work",
+    },
+  ];
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [slides.length]);
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
@@ -59,8 +87,8 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
           className="bg-white border border-slate-300 w-full max-w-md rounded-3xl p-8 shadow-2xl text-center"
         >
           <div className="bg-slate-900 text-amber-400 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
@@ -111,7 +139,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col selection:bg-amber-400 selection:text-slate-950">
       <Navbar
         onOpenDetails={() => setIsDetailsOpen(true)}
         onOpenAdmin={() => setIsDashboardOpen(true)}
@@ -128,7 +156,7 @@ export default function App() {
           </span>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1 bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded-lg transition font-bold cursor-pointer"
+            className="flex items-center gap-1 bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded-lg transition font-bold cursor-pointer shadow"
           >
             <LogOut className="w-3.5 h-3.5" /> लॉग आउट
           </button>
@@ -138,42 +166,47 @@ export default function App() {
       <main className="flex-grow">
         {activeTab === "home" && (
           <div className="max-w-7xl mx-auto px-4 py-10 space-y-12">
-            {/* Top Advertisement & Actions */}
-            <div className="bg-white border border-slate-300 rounded-[2.5rem] p-8 sm:p-12 shadow-lg flex flex-col sm:flex-row items-center gap-8">
-              <div className="bg-slate-900 text-amber-400 p-6 rounded-3xl shadow-lg shrink-0">
-                <Megaphone className="w-12 h-12 stroke-[2.5]" />
-              </div>
-              <div className="space-y-3">
-                <span className="bg-amber-100 text-amber-900 text-xs font-black px-3.5 py-1 rounded-full uppercase tracking-widest border border-amber-300">
-                  Official Shop Portal
+            {/* Magical Slide Show Banner */}
+            <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 text-white rounded-[2.5rem] p-8 sm:p-12 shadow-2xl relative overflow-hidden border-2 border-amber-500/40">
+              <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+              <div className="max-w-3xl space-y-4 relative z-10">
+                <span className="bg-amber-500 text-slate-950 text-xs font-black px-4 py-1.5 rounded-full uppercase tracking-widest inline-flex items-center gap-1 shadow">
+                  <Sparkles className="w-3.5 h-3.5" />{" "}
+                  {slides[currentSlide].tag}
                 </span>
-                <h1 className="text-3xl sm:text-5xl font-black text-slate-950 font-serif">
-                  {SHOP_DETAILS.name}
-                </h1>
-                <p className="text-slate-700 text-sm sm:text-base leading-relaxed max-w-3xl font-medium">
-                  डिजिटल फ्लेक्स बॅनर, रेडियम वर्क, फोटोग्राफी, पोकरा 2.0 शेतकरी
-                  योजना पोस्टर्स, बांधकाम कामगार नोंदणी, इलेक्शन प्रचार साहित्य,
-                  आणि सर्व प्रकारच्या प्रिंटिंग सोल्युशन्सचे स्मार्ट केंद्र.
-                </p>
-                <div className="pt-2 flex flex-wrap gap-3">
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentSlide}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                    transition={{ duration: 0.5 }}
+                    className="space-y-2"
+                  >
+                    <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-amber-300 font-serif leading-tight">
+                      {slides[currentSlide].title}
+                    </h1>
+                    <p className="text-slate-300 text-sm sm:text-base font-medium">
+                      {slides[currentSlide].desc}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <div className="pt-4 flex flex-wrap gap-3">
                   <button
                     onClick={() => setActiveTab("billgenerator")}
-                    className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold px-5 py-3 rounded-2xl text-sm shadow flex items-center gap-2 cursor-pointer"
+                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3.5 rounded-2xl text-sm shadow-lg flex items-center gap-2 cursor-pointer transition"
                   >
-                    <FileText className="w-4 h-4 text-amber-400" /> डिजिटल बिल
-                    बुक 📜
+                    <FileText className="w-4 h-4 stroke-[2.5]" /> डिजिटल बिल बुक
+                    उघडा 📜
                   </button>
                   <button
                     onClick={() => setActiveTab("khatabook")}
-                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-5 py-3 rounded-2xl text-sm shadow flex items-center gap-2 cursor-pointer"
+                    className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold px-6 py-3.5 rounded-2xl text-sm shadow flex items-center gap-2 cursor-pointer transition"
                   >
-                    <BookOpen className="w-4 h-4" /> खाताबुक (हिशोब) 📒
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("ratemanager")}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold px-5 py-3 rounded-2xl text-sm flex items-center gap-2 cursor-pointer"
-                  >
-                    <Settings className="w-4 h-4" /> रेट एडिट ⚙️
+                    <BookOpen className="w-4 h-4" /> खाताबुक हिशोब 📒
                   </button>
                 </div>
               </div>
@@ -181,14 +214,14 @@ export default function App() {
 
             {/* Regular Services Highlights */}
             <div className="space-y-4">
-              <h3 className="text-lg font-black text-slate-950 px-2">
-                दुकान चालू रेग्युलर सर्व्हिसेस & रेट्स
+              <h3 className="text-lg font-black text-slate-950 px-2 flex items-center gap-2">
+                <span>⚡</span> दुकान चालू रेग्युलर सर्व्हिसेस & रेट्स
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 {services.slice(0, 6).map((srv) => (
                   <div
                     key={srv.id}
-                    className="bg-white border border-slate-300 p-6 rounded-3xl shadow-sm hover:shadow-md transition"
+                    className="bg-white border border-slate-300 p-6 rounded-3xl shadow-sm hover:shadow-lg transition"
                   >
                     <span className="text-[10px] font-extrabold text-amber-700 uppercase tracking-widest">
                       {srv.category}
@@ -207,7 +240,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Banner & Poster Showcase Directly on Home Page */}
+            {/* Banner & Poster Showcase */}
             <div className="pt-6 border-t border-slate-300">
               <BannerGallery isOwnerLoggedIn={isOwnerLoggedIn} />
             </div>
