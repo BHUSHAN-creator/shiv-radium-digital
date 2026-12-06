@@ -5,46 +5,48 @@ import { SHOP_DETAILS } from "../data/initialServices";
 export default function BannerGallery({ isOwnerLoggedIn }) {
   const [banners, setBanners] = useState(() => {
     const saved = localStorage.getItem("shiv_custom_banners");
-    return saved
-      ? JSON.parse(saved)
-      : [
-          {
-            id: 1,
-            title: "3D एक्रेलिक घरचे नाव (Acrylic Nameplate)",
-            category: "Radium & Signage",
-            badge: "Trending",
-            desc: "घराच्या मुख्य दरवाजासाठी आकर्षक आणि प्रीमियम 3D एक्रेलिक नेमप्लेट.",
-            image:
-              "https://images.unsplash.com/photo-1541888946425-d0fbb19666e6?w=600&auto=format&fit=crop&q=80",
-          },
-          {
-            id: 2,
-            title: "वेडिंग अल्बम & प्री-वेडिंग शूट",
-            category: "Photography Studio",
-            badge: "HD Quality",
-            desc: "लग्नसमारंभ, वाढदिवस आणि प्री-वेडिंगसाठी सिनेमॅटिक व्हिडिओ व एचडी अल्बम.",
-            image:
-              "https://images.unsplash.com/photo-1519741497674-611481863552?w=600&auto=format&fit=crop&q=80",
-          },
-          {
-            id: 3,
-            title: "गाड्यांचे रेडियम डिझाईन व रिंगपट्टी",
-            category: "Vehicle Radium",
-            badge: "Popular",
-            desc: "ट्रॅक्टर, चारचाकी व दुचाकी गाड्यांवर आकर्षक रेडियम पट्टे व डिझाईन्स.",
-            image:
-              "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=600&auto=format&fit=crop&q=80",
-          },
-          {
-            id: 4,
-            title: "स्टार फ्लेक्स डिजिटल बॅनर प्रिंटिंग",
-            category: "Flex & Signage",
-            badge: "HD Print",
-            desc: "राजकीय, सामाजिक आणि दुकानाच्या जाहिरातीसाठी हाय-क्वालिटी स्टार फ्लेक्स बॅनर.",
-            image:
-              "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=600&auto=format&fit=crop&q=80",
-          },
-        ];
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.length > 0) return parsed;
+    }
+    return [
+      {
+        id: 1,
+        title: "3D एक्रेलिक घरचे नाव (Acrylic Nameplate)",
+        category: "Radium & Signage",
+        badge: "Trending",
+        desc: "घराच्या मुख्य दरवाजासाठी आकर्षक आणि प्रीमियम 3D एक्रेलिक नेमप्लेट.",
+        image:
+          "https://images.unsplash.com/photo-1541888946425-d0fbb19666e6?w=600&auto=format&fit=crop&q=80",
+      },
+      {
+        id: 2,
+        title: "वेडिंग अल्बम & प्री-वेडिंग शूट",
+        category: "Photography Studio",
+        badge: "HD Quality",
+        desc: "लग्नसमारंभ, वाढदिवस आणि प्री-वेडिंगसाठी सिनेमॅटिक व्हिडिओ व एचडी अल्बम.",
+        image:
+          "https://images.unsplash.com/photo-1519741497674-611481863552?w=600&auto=format&fit=crop&q=80",
+      },
+      {
+        id: 3,
+        title: "गाड्यांचे रेडियम डिझाईन व रिंगपट्टी",
+        category: "Vehicle Radium",
+        badge: "Popular",
+        desc: "ट्रॅक्टर, चारचाकी व दुचाकी गाड्यांवर आकर्षक रेडियम पट्टे व डिझाईन्स.",
+        image:
+          "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=600&auto=format&fit=crop&q=80",
+      },
+      {
+        id: 4,
+        title: "स्टार फ्लेक्स डिजिटल बॅनर प्रिंटिंग",
+        category: "Flex & Signage",
+        badge: "HD Print",
+        desc: "राजकीय, सामाजिक आणि दुकानाच्या जाहिरातीसाठी हाय-क्वालिटी स्टार फ्लेक्स बॅनर.",
+        image:
+          "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=600&auto=format&fit=crop&q=80",
+      },
+    ];
   });
 
   const [showAddModal, setShowAddModal] = useState(false);
