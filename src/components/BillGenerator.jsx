@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
+import { toJpeg } from "html-to-image";
 import { SHOP_DETAILS } from "../data/initialServices";
 import {
   Plus,
@@ -6,22 +7,22 @@ import {
   Printer,
   Search,
   User,
-  History,
   Edit3,
   MessageSquare,
   RotateCcw,
-  CheckSquare,
-  Square,
   FolderOpen,
   ChevronRight,
   ArrowLeft,
 } from "lucide-react";
 
 export default function BillGenerator({ services }) {
+  const billPrintRef = useRef(null);
+
   const [editingBillId, setEditingBillId] = useState(null);
   const [customerName, setCustomerName] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
-  const [whatsappAppType, setWhatsappAppType] = useState("personal"); // personal or business
+  const [whatsappAppType, setWhatsappAppType] = useState("personal");
+  const [isSending, setIsSending] = useState(false);
 
   const getFormattedDate = (dateObj = new Date()) => {
     const d = String(dateObj.getDate()).padStart(2, "0");
@@ -55,7 +56,6 @@ export default function BillGenerator({ services }) {
   ]);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedIds, setSelectedIds] = useState([]);
   const [billHistory, setBillHistory] = useState(() => {
     return JSON.parse(localStorage.getItem("shiv_radium_bills") || "[]");
   });
@@ -192,44 +192,89 @@ export default function BillGenerator({ services }) {
     if (editingBillId) setEditingBillId(null);
   };
 
-  const handleWhatsAppAndPrint = () => {
-    const savedBill = saveCurrentBillRecord();
-    if (customerMobile.length === 10) {
-      const discountLine =
-        agreedAmount !== "" && Number(agreedAmount) !== rawTotal
-          ? `मूळ बिल: ₹${rawTotal}%0Aठरलेली रक्कम: ₹${finalPayable}%0A`
-          : `एकूण रक्कम: ₹${finalPayable}%0A`;
-
-      const waText =
-        `*--- ${SHOP_DETAILS.name} ---*%0A` +
-        `बिल नं: ${savedBill.id}%0A` +
-        `दिनांक: ${savedBill.date}%0A` +
-        `ग्राहक: ${savedBill.customerName}%0A` +
-        `तपशील: ${savedBill.items}%0A` +
-        discountLine +
-        `जमा: ₹${jamaAmount} (${paymentMode})%0A` +
-        `बाकी: ₹${savedBill.baki}%0A%0A` +
-        `_धन्यवाद! पुन्हा भेट द्या._%0A` +
-        `📍 ${SHOP_DETAILS.address}%0A` +
-        `📞 ${SHOP_DETAILS.mobile}`;
-
-      // Smart WhatsApp App / Web protocol check
-      // If WhatsApp Business is selected, use whatsapp:// business link if available, else standard wa.me
-      const phoneParam = `91${customerMobile}`;
-
-      if (whatsappAppType === "business") {
-        // Try opening via whatsapp business intent / URL scheme
-        const businessUrl = `https://wa.me/${phoneParam}?text=${waText}`;
-        window.open(businessUrl, "_blank");
-      } else {
-        const personalUrl = `https://api.whatsapp.com/send?phone=${phoneParam}&text=${waText}`;
-        window.open(personalUrl, "_blank");
-      }
-    } else {
-      alert("कृपया ग्राहकाचा अचूक १० अंकी मोबाईल नंबर प्रविष्ट करा!");
+  // Generate Bill JPEG Image + Shop Details Text & Send to Customer WhatsApp
+  const handleSendPhotoAndTextWhatsApp = async () => {
+    if (customerMobile.length !== 10) {
+      alert("कृपया ग्राहकाचा १० अंकी मोबाईल नंबर टाका!");
+      return;
     }
-    window.print();
-    if (editingBillId) setEditingBillId(null);
+
+    const savedBill = saveCurrentBillRecord();
+    setIsSending(true);
+
+    const discountLine =
+      agreedAmount !== "" && Number(agreedAmount) !== rawTotal
+        ? `मूळ बिल: ₹${rawTotal}\nठरलेली रक्कम: ₹${finalPayable}\n`
+        : `एकूण रक्कम: ₹${finalPayable}\n`;
+
+    const plainTextMessage =
+      `*--- ${SHOP_DETAILS.name} ---*\n` +
+      `(${SHOP_DETAILS.tagline})\n` +
+      `👤 ${SHOP_DETAILS.owner}\n` +
+      `📍 पत्ता: ${SHOP_DETAILS.address}\n` +
+      `📞 संपर्क: ${SHOP_DETAILS.mobile}\n` +
+      `--------------------------------\n` +
+      `🧾 बिल नं: ${savedBill.id} | दिनांक: ${savedBill.date}\n` +
+      `ग्राहक: ${savedBill.customerName}\n` +
+      `तपशील: ${savedBill.items}\n` +
+      discountLine +
+      `जमा: ₹${jamaAmount} (${paymentMode})\n` +
+      `बाकी: ₹${savedBill.baki}\n\n` +
+      `धन्यवाद! पुन्हा भेट द्या.`;
+
+    try {
+      const node = billPrintRef.current;
+      // Hide edit/delete controls temporarily while capturing clean bill photo
+      const noPrintEls = node.querySelectorAll(".no-print");
+      noPrintEls.forEach((el) => (el.style.display = "none"));
+
+      const dataUrl = await toJpeg(node, {
+        quality: 0.95,
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+      });
+
+      // Restore controls
+      noPrintEls.forEach((el) => (el.style.display = ""));
+
+      const blob = await (await fetch(dataUrl)).blob();
+      const fileName = `${savedBill.id}_${savedBill.customerName.replace(/\s+/g, "_")}.jpg`;
+      const file = new File([blob], fileName, { type: "image/jpeg" });
+
+      // Mobile Native Share (Sends BOTH JPEG Bill Photo + Shop Text together to WhatsApp / WA Business)
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `${SHOP_DETAILS.name} - बिल ${savedBill.id}`,
+          text: plainTextMessage,
+        });
+      } else {
+        // Desktop / PC Fallback: Download JPEG + Copy to Clipboard + Open Customer WhatsApp Chat with Shop Details
+        const link = document.createElement("a");
+        link.download = fileName;
+        link.href = dataUrl;
+        link.click();
+
+        const encodedText = encodeURIComponent(plainTextMessage);
+        const phoneParam = `91${customerMobile}`;
+        const waUrl =
+          whatsappAppType === "business"
+            ? `https://wa.me/${phoneParam}?text=${encodedText}`
+            : `https://api.whatsapp.com/send?phone=${phoneParam}&text=${encodedText}`;
+
+        window.open(waUrl, "_blank");
+      }
+    } catch (err) {
+      console.error("Bill image share error:", err);
+      const encodedText = encodeURIComponent(plainTextMessage);
+      window.open(
+        `https://wa.me/91${customerMobile}?text=${encodedText}`,
+        "_blank",
+      );
+    } finally {
+      setIsSending(false);
+      if (editingBillId) setEditingBillId(null);
+    }
   };
 
   const handleEditHistoryBill = (bill) => {
@@ -259,32 +304,8 @@ export default function BillGenerator({ services }) {
     const updated = billHistory.filter((b) => b.id !== id);
     setBillHistory(updated);
     localStorage.setItem("shiv_radium_bills", JSON.stringify(updated));
-    setSelectedIds((prev) => prev.filter((item) => item !== id));
   };
 
-  const toggleSelectOne = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.length === filteredBills.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filteredBills.map((b) => b.id));
-    }
-  };
-
-  const handleDeleteSelected = () => {
-    if (selectedIds.length === 0) return;
-    const updated = billHistory.filter((b) => !selectedIds.includes(b.id));
-    setBillHistory(updated);
-    localStorage.setItem("shiv_radium_bills", JSON.stringify(updated));
-    setSelectedIds([]);
-  };
-
-  // Group bills by Customer Name
   const customerGroups = billHistory.reduce((acc, bill) => {
     const name = bill.customerName || "सामान्य ग्राहक";
     if (!acc[name]) {
@@ -306,13 +327,6 @@ export default function BillGenerator({ services }) {
     (g) =>
       g.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       g.mobile.includes(searchQuery),
-  );
-
-  const filteredBills = billHistory.filter(
-    (b) =>
-      b.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.customerMobile.includes(searchQuery) ||
-      b.id.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -399,12 +413,12 @@ export default function BillGenerator({ services }) {
         </div>
       </div>
 
-      {/* --- PRINTABLE BILL TEMPLATE --- */}
+      {/* --- PRINTABLE & JPEG CAPTURE BILL TEMPLATE --- */}
       <div
+        ref={billPrintRef}
         className="bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-4 border-black relative font-sans"
         id="printable-bill"
       >
-        {/* Top Header */}
         <div className="border-b-2 border-black pb-5 mb-6 pt-2">
           <div className="text-center space-y-2 mb-4">
             <p className="text-xs font-serif italic text-black font-bold pb-1">
@@ -429,9 +443,8 @@ export default function BillGenerator({ services }) {
           </div>
         </div>
 
-        {/* Owner & Mobile Bar */}
         <div className="flex justify-between items-center text-sm font-black text-black border-2 border-black py-3 px-4 mb-6 bg-slate-100 rounded">
-          <span>प्रो.प्रा. रोशन दत्तू मालकर</span>
+          <span>{SHOP_DETAILS.owner}</span>
           <span>मो. {SHOP_DETAILS.mobile}</span>
         </div>
 
@@ -447,14 +460,9 @@ export default function BillGenerator({ services }) {
             <span className="text-xs font-black bg-slate-100 border border-black px-2.5 py-1 rounded">
               Mode: {paymentMode}
             </span>
-            <span className="text-xs font-bold bg-emerald-50 border border-black px-2.5 py-1 rounded text-emerald-800">
-              Via:{" "}
-              {whatsappAppType === "business" ? "WA Business" : "Personal WA"}
-            </span>
           </div>
         </div>
 
-        {/* Items Table */}
         <div className="mb-7 overflow-x-auto">
           <table className="w-full text-left border-collapse border-2 border-black">
             <thead>
@@ -594,7 +602,6 @@ export default function BillGenerator({ services }) {
           </button>
         </div>
 
-        {/* Totals Section */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 items-end">
           <div className="space-y-6">
             <p className="text-sm font-black text-black italic font-serif">
@@ -658,16 +665,18 @@ export default function BillGenerator({ services }) {
           onClick={handlePrintOnly}
           className="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-black py-4 px-6 rounded-2xl shadow transition flex items-center justify-center gap-2 text-sm cursor-pointer"
         >
-          <Printer className="w-4 h-4 stroke-[2.5]" /> फक्‍त प्रिंट काढा (Print
+          <Printer className="w-4 h-4 stroke-[2.5]" /> फक्त प्रिंट काढा (Print
           Bill)
         </button>
         <button
-          onClick={handleWhatsAppAndPrint}
+          onClick={handleSendPhotoAndTextWhatsApp}
+          disabled={isSending}
           className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-4 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 text-sm cursor-pointer"
         >
-          <MessageSquare className="w-4 h-4 stroke-[2.5]" /> WhatsApp पाठवा &
-          प्रिंट काढा (
-          {whatsappAppType === "business" ? "WA Business" : "Personal WA"})
+          <MessageSquare className="w-4 h-4 stroke-[2.5]" />
+          {isSending
+            ? "बिलाचा फोटो तयार होत आहे..."
+            : `बिलाचा फोटो + माहिती WhatsApp पाठवा (${whatsappAppType === "business" ? "WA Business" : "Personal WA"})`}
         </button>
       </div>
 
