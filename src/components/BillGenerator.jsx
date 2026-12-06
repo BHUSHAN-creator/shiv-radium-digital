@@ -18,9 +18,16 @@ export default function BillGenerator({ services }) {
   const [editingBillId, setEditingBillId] = useState(null);
   const [customerName, setCustomerName] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
-  const [billDate, setBillDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
+
+  // Date format helper: DD-MM-YYYY
+  const getFormattedDate = (dateObj = new Date()) => {
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const y = dateObj.getFullYear();
+    return `${d}-${m}-${y}`;
+  };
+
+  const [billDate, setBillDate] = useState(getFormattedDate());
   const [billNo, setBillNo] = useState(
     `SR-${Math.floor(1000 + Math.random() * 9000)}`,
   );
@@ -112,6 +119,7 @@ export default function BillGenerator({ services }) {
     setCustomerName("");
     setCustomerMobile("");
     setBillNo(`SR-${Math.floor(1000 + Math.random() * 9000)}`);
+    setBillDate(getFormattedDate());
     setAgreedAmount("");
     setJamaAmount(0);
     setRows([
@@ -150,7 +158,7 @@ export default function BillGenerator({ services }) {
       jama: Number(jamaAmount),
       baki: bakiAmount > 0 ? bakiAmount : 0,
       date: billDate,
-      month: new Date(billDate).toLocaleString("en-US", {
+      month: new Date().toLocaleString("en-US", {
         month: "long",
         year: "numeric",
       }),
@@ -207,7 +215,7 @@ export default function BillGenerator({ services }) {
       bill.customerName === "सामान्य ग्राहक" ? "" : bill.customerName,
     );
     setCustomerMobile(bill.customerMobile === "-" ? "" : bill.customerMobile);
-    setBillDate(bill.date);
+    setBillDate(bill.date || getFormattedDate());
     setPaymentMode(bill.paymentMode || "Cash");
     setAgreedAmount(
       bill.agreedAmount !== null && bill.agreedAmount !== undefined
@@ -283,7 +291,7 @@ export default function BillGenerator({ services }) {
           <User className="w-4 h-4 text-amber-600" /> ग्राहकाची माहिती व पेमेंट
           मोड
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               ग्राहकाचे नाव
@@ -313,51 +321,38 @@ export default function BillGenerator({ services }) {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              पेमेंट मोड
-            </label>
-            <select
-              value={paymentMode}
-              onChange={(e) => setPaymentMode(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
-            >
-              <option value="Cash">Cash (रोख)</option>
-              <option value="Online / UPI">Online / UPI</option>
-              <option value="Pending">Pending (बाकी)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              दिनांक
+              दिनांक (DD-MM-YYYY)
             </label>
             <input
-              type="date"
+              type="text"
               value={billDate}
               onChange={(e) => setBillDate(e.target.value)}
+              placeholder="DD-MM-YYYY"
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
             />
           </div>
         </div>
       </div>
 
-      {/* --- PRINTABLE BILL TEMPLATE (BOLD OWNER NAME & MOBILE) --- */}
+      {/* --- PRINTABLE BILL TEMPLATE (BOX BORDER & SPACED HEADER) --- */}
       <div
-        className="bg-white text-slate-950 rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-slate-300 relative"
+        className="bg-white text-slate-950 rounded-2xl p-6 sm:p-8 shadow-2xl border-4 border-slate-900 relative"
         id="printable-bill"
       >
-        <div className="flex justify-between items-start border-b-2 border-slate-950 pb-4 mb-4">
+        <div className="flex justify-between items-start border-b-2 border-slate-950 pb-4 mb-5">
           <div>
             <span className="text-xs font-bold text-slate-900">
               No.: <span className="underline font-mono">{billNo}</span>
             </span>
           </div>
-          <div className="text-center">
+          <div className="text-center space-y-1">
             <p className="text-xs font-serif italic text-slate-900 font-bold">
               || श्री गणेशाय नमः ||
             </p>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight mt-0.5 font-serif">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight font-serif">
               {SHOP_DETAILS.name}
             </h1>
-            <p className="text-[11px] font-bold text-slate-900 mt-0.5">
+            <p className="text-xs font-bold text-slate-900">
               {SHOP_DETAILS.address}
             </p>
           </div>
@@ -368,41 +363,41 @@ export default function BillGenerator({ services }) {
           </div>
         </div>
 
-        {/* BOLD OWNER NAME & MOBILE */}
-        <div className="flex justify-between items-center text-sm font-black text-slate-950 border-b-2 border-slate-950 pb-2.5 mb-4 bg-amber-50/50 px-2 rounded">
+        {/* Owner & Mobile Bar with comfortable padding */}
+        <div className="flex justify-between items-center text-sm font-black text-slate-950 border-b-2 border-slate-950 py-2.5 px-3 mb-6 bg-slate-50 rounded">
           <span>प्रो.प्रा. रोशन दत्तू मालकर</span>
           <span>मो. {SHOP_DETAILS.mobile}</span>
         </div>
 
-        <div className="text-sm font-bold text-slate-950 mb-5 flex items-center gap-2">
+        <div className="text-sm font-bold text-slate-950 mb-6 flex items-center gap-2">
           <span>श्री.</span>
           <span className="border-b border-dotted border-slate-950 flex-grow px-2 font-bold text-slate-950">
             {customerName ||
-              "- _____________________________________________________________________________"}
+              "____________________________________________________"}
             <span className="float-right text-xs font-bold text-slate-800">
               ({paymentMode})
             </span>
           </span>
         </div>
 
-        <div className="mb-5 overflow-x-auto">
+        <div className="mb-6 overflow-x-auto">
           <table className="w-full text-left border-collapse border border-slate-950">
             <thead>
               <tr className="bg-slate-100 text-slate-950 text-xs font-black uppercase border-b border-slate-950">
-                <th className="py-2 px-2 w-10 text-center border-r border-slate-950">
+                <th className="py-2.5 px-2 w-10 text-center border-r border-slate-950">
                   क्र.
                 </th>
-                <th className="py-2 px-3 border-r border-slate-950">
+                <th className="py-2.5 px-3 border-r border-slate-950">
                   तपशील (Tapshil)
                 </th>
-                <th className="py-2 px-2 w-24 text-center border-r border-slate-950">
+                <th className="py-2.5 px-2 w-24 text-center border-r border-slate-950">
                   नग / साईझ
                 </th>
-                <th className="py-2 px-2 w-24 text-right border-r border-slate-950">
+                <th className="py-2.5 px-2 w-24 text-right border-r border-slate-950">
                   दर (Dar ₹)
                 </th>
-                <th className="py-2 px-3 w-28 text-right">रक्कम (₹)</th>
-                <th className="py-2 px-1 w-10 text-center no-print border-l border-slate-950">
+                <th className="py-2.5 px-3 w-28 text-right">रक्कम (₹)</th>
+                <th className="py-2.5 px-1 w-10 text-center no-print border-l border-slate-950">
                   कृती
                 </th>
               </tr>
@@ -416,11 +411,11 @@ export default function BillGenerator({ services }) {
 
                 return (
                   <tr key={row.id} className="border-b border-slate-950">
-                    <td className="py-2.5 px-2 text-center font-bold border-r border-slate-950">
+                    <td className="py-3 px-2 text-center font-bold border-r border-slate-950">
                       {index + 1}
                     </td>
 
-                    <td className="py-2.5 px-3 border-r border-slate-950">
+                    <td className="py-3 px-3 border-r border-slate-950">
                       <select
                         value={row.serviceId}
                         onChange={(e) =>
@@ -439,7 +434,7 @@ export default function BillGenerator({ services }) {
                       </span>
                     </td>
 
-                    <td className="py-2.5 px-2 text-center border-r border-slate-950">
+                    <td className="py-3 px-2 text-center border-r border-slate-950">
                       <span className="no-print">
                         {isArea ? (
                           <div className="flex items-center justify-center gap-1">
@@ -484,7 +479,7 @@ export default function BillGenerator({ services }) {
                       </span>
                     </td>
 
-                    <td className="py-2.5 px-2 text-right font-bold border-r border-slate-950">
+                    <td className="py-3 px-2 text-right font-bold border-r border-slate-950">
                       <input
                         type="number"
                         value={row.rate}
@@ -496,11 +491,11 @@ export default function BillGenerator({ services }) {
                       <span className="hidden print:inline">₹{row.rate}</span>
                     </td>
 
-                    <td className="py-2.5 px-3 text-right font-black text-slate-950">
+                    <td className="py-3 px-3 text-right font-black text-slate-950">
                       ₹{row.amount}
                     </td>
 
-                    <td className="py-2.5 px-1 text-center no-print border-l border-slate-950">
+                    <td className="py-3 px-1 text-center no-print border-l border-slate-950">
                       <button
                         onClick={() => handleDeleteRow(row.id)}
                         className="text-rose-600 hover:text-rose-800 cursor-pointer"
@@ -515,7 +510,7 @@ export default function BillGenerator({ services }) {
           </table>
         </div>
 
-        <div className="mb-5 no-print">
+        <div className="mb-6 no-print">
           <button
             onClick={handleAddRow}
             className="bg-slate-900 text-white hover:bg-slate-800 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
@@ -524,7 +519,7 @@ export default function BillGenerator({ services }) {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 items-end">
           <div className="space-y-6">
             <p className="text-sm font-black text-slate-950 italic font-serif">
               धन्यवाद !
@@ -535,12 +530,12 @@ export default function BillGenerator({ services }) {
           </div>
 
           <div className="space-y-1.5 text-right">
-            <div className="flex justify-between border border-slate-950 px-3 py-1.5 bg-slate-100 text-xs font-bold">
+            <div className="flex justify-between border border-slate-950 px-3 py-2 bg-slate-100 text-xs font-bold">
               <span>एकूण रक्कम (Total):</span>
               <span>₹{rawTotal}</span>
             </div>
             <div
-              className={`flex justify-between items-center border border-slate-950 px-3 py-1.5 bg-amber-50 text-xs font-bold ${agreedAmount === "" ? "no-print" : ""}`}
+              className={`flex justify-between items-center border border-slate-950 px-3 py-2 bg-amber-50 text-xs font-bold ${agreedAmount === "" ? "no-print" : ""}`}
             >
               <span>ठरलेली रक्कम (Final Rate):</span>
               <input
@@ -548,29 +543,29 @@ export default function BillGenerator({ services }) {
                 placeholder={rawTotal}
                 value={agreedAmount}
                 onChange={(e) => setAgreedAmount(e.target.value)}
-                className="w-24 bg-white border border-amber-500 rounded px-1.5 py-0.5 text-right font-black text-slate-950 text-xs no-print"
+                className="w-24 bg-white border border-amber-500 rounded px-1.5 py-1 text-right font-black text-slate-950 text-xs no-print"
               />
               <span className="hidden print:inline font-black">
                 ₹{finalPayable}
               </span>
             </div>
-            <div className="flex justify-between items-center border border-slate-950 px-3 py-1.5 bg-white text-xs font-bold">
+            <div className="flex justify-between items-center border border-slate-950 px-3 py-2 bg-white text-xs font-bold">
               <span>जमा (Jama):</span>
               <input
                 type="number"
                 value={jamaAmount}
                 onChange={(e) => setJamaAmount(Number(e.target.value))}
-                className="w-24 bg-slate-50 border border-slate-400 rounded px-1.5 py-0.5 text-right font-black text-emerald-700 text-xs no-print"
+                className="w-24 bg-slate-50 border border-slate-400 rounded px-1.5 py-1 text-right font-black text-emerald-700 text-xs no-print"
               />
               <span className="hidden print:inline font-bold">
                 ₹{jamaAmount}
               </span>
             </div>
-            <div className="flex justify-between border border-slate-950 px-3 py-1.5 bg-slate-200 text-xs font-black text-rose-700">
+            <div className="flex justify-between border border-slate-950 px-3 py-2 bg-slate-200 text-xs font-black text-rose-700">
               <span>बाकी (Baki):</span>
               <span>₹{bakiAmount >= 0 ? bakiAmount : 0}</span>
             </div>
-            <div className="pt-3 text-center">
+            <div className="pt-4 text-center">
               <p className="text-xs font-black text-slate-950 inline-block">
                 करीत - शिव रेडियम
               </p>
