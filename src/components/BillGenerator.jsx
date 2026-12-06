@@ -27,9 +27,14 @@ export default function BillGenerator({ services }) {
   };
 
   const [billDate, setBillDate] = useState(getFormattedDate());
-  const [billNo, setBillNo] = useState(
-    `SR-${Math.floor(1000 + Math.random() * 9000)}`,
-  );
+
+  // Bill Number starting from sequential 0 or counter
+  const [billNo, setBillNo] = useState(() => {
+    const history = JSON.parse(
+      localStorage.getItem("shiv_radium_bills") || "[]",
+    );
+    return `SR-${String(history.length + 1).padStart(3, "0")}`;
+  });
 
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [agreedAmount, setAgreedAmount] = useState("");
@@ -117,7 +122,8 @@ export default function BillGenerator({ services }) {
     setEditingBillId(null);
     setCustomerName("");
     setCustomerMobile("");
-    setBillNo(`SR-${Math.floor(1000 + Math.random() * 9000)}`);
+    const nextNo = `SR-${String(billHistory.length + 1).padStart(3, "0")}`;
+    setBillNo(nextNo);
     setBillDate(getFormattedDate());
     setAgreedAmount("");
     setJamaAmount(0);
@@ -273,7 +279,7 @@ export default function BillGenerator({ services }) {
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
             {editingBillId
-              ? `बिल एडिट करत आहात (${editingBillId})`
+              ? `जुने बिल एडिट करत आहात (${editingBillId})`
               : "कस्टमर बिल तयार करा & प्रिंट काढा"}
           </h2>
         </div>
@@ -281,7 +287,7 @@ export default function BillGenerator({ services }) {
           onClick={resetForm}
           className="bg-slate-200 hover:bg-slate-300 text-slate-900 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4" /> नवीन कोरे बिल
+          <RotateCcw className="w-4 h-4" /> नवीन कोरे बिल / राहिलेल बिल ॲड करा
         </button>
       </div>
 
@@ -290,7 +296,7 @@ export default function BillGenerator({ services }) {
           <User className="w-4 h-4 text-amber-600" /> ग्राहकाची माहिती व पेमेंट
           मोड
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               ग्राहकाचे नाव
@@ -320,6 +326,20 @@ export default function BillGenerator({ services }) {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
+              पेमेंट मोड (Payment Mode)
+            </label>
+            <select
+              value={paymentMode}
+              onChange={(e) => setPaymentMode(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900"
+            >
+              <option value="Cash">Cash (रोख)</option>
+              <option value="Online / UPI">Online / UPI</option>
+              <option value="Pending">Pending (बाकी)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
               दिनांक (DD-MM-YYYY)
             </label>
             <input
@@ -333,32 +353,32 @@ export default function BillGenerator({ services }) {
         </div>
       </div>
 
-      {/* --- PRINTABLE BILL TEMPLATE (AUTO-EXPANDING BOX BORDER & HIGH CONTRAST) --- */}
+      {/* --- PRINTABLE BILL TEMPLATE WITH ALIGNED DATE & BOX BORDER --- */}
       <div
-        className="bg-white text-slate-950 rounded-2xl p-6 sm:p-10 shadow-2xl border-4 border-black relative font-sans"
+        className="bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-4 border-black relative font-sans"
         id="printable-bill"
       >
-        {/* Top Header */}
-        <div className="flex justify-between items-start border-b-2 border-black pb-5 mb-6 pt-3">
-          <div>
-            <span className="text-xs font-bold text-black">
-              No.: <span className="underline font-mono">{billNo}</span>
-            </span>
-          </div>
-          <div className="text-center space-y-1.5">
-            <p className="text-xs font-serif italic text-black font-bold">
+        {/* Top Header with Spaced Shri Ganesh & Perfectly Aligned No/Date */}
+        <div className="border-b-2 border-black pb-5 mb-6 pt-2">
+          <div className="text-center space-y-2 mb-4">
+            <p className="text-xs font-serif italic text-black font-bold pb-1">
               || श्री गणेशाय नमः ||
             </p>
             <h1 className="text-3xl sm:text-4xl font-black text-black tracking-tight font-serif pt-1">
               {SHOP_DETAILS.name}
             </h1>
-            <p className="text-xs font-bold text-black pt-0.5">
+            <p className="text-xs font-bold text-black pt-1.5">
               {SHOP_DETAILS.address}
             </p>
           </div>
-          <div>
-            <span className="text-xs font-bold text-black">
-              Date: <span className="underline font-mono">{billDate}</span>
+
+          <div className="flex justify-between items-center px-1">
+            <span className="text-xs font-black text-black">
+              No.: <span className="underline font-mono text-sm">{billNo}</span>
+            </span>
+            <span className="text-xs font-black text-black">
+              Date:{" "}
+              <span className="underline font-mono text-sm">{billDate}</span>
             </span>
           </div>
         </div>
@@ -369,18 +389,20 @@ export default function BillGenerator({ services }) {
           <span>मो. {SHOP_DETAILS.mobile}</span>
         </div>
 
-        <div className="text-sm font-bold text-black mb-7 flex items-center gap-2">
-          <span>श्री.</span>
-          <span className="border-b-2 border-dotted border-black flex-grow px-2 font-bold text-black">
-            {customerName ||
-              "____________________________________________________"}
-            <span className="float-right text-xs font-bold text-black">
-              ({paymentMode})
+        <div className="text-sm font-bold text-black mb-7 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-grow">
+            <span>श्री.</span>
+            <span className="border-b-2 border-dotted border-black flex-grow px-2 font-bold text-black">
+              {customerName ||
+                "____________________________________________________"}
             </span>
+          </div>
+          <span className="text-xs font-black bg-slate-100 border border-black px-3 py-1 rounded">
+            Payment: {paymentMode}
           </span>
         </div>
 
-        {/* Auto-expanding Items Table with Strong Black Border */}
+        {/* Items Table */}
         <div className="mb-7 overflow-x-auto">
           <table className="w-full text-left border-collapse border-2 border-black">
             <thead>
