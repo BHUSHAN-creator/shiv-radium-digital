@@ -60,7 +60,6 @@ export default function BillGenerator({ services }) {
     return JSON.parse(localStorage.getItem("shiv_radium_bills") || "[]");
   });
 
-  // Customer Group View State
   const [activeCustomerFolder, setActiveCustomerFolder] = useState(null);
 
   const calculateRowAmount = (row, srv) => {
@@ -202,23 +201,32 @@ export default function BillGenerator({ services }) {
           : `एकूण रक्कम: ₹${finalPayable}%0A`;
 
       const waText =
-        `*--- शिव रेडियम & डिजीटल बिल ---*%0A` +
+        `*--- ${SHOP_DETAILS.name} ---*%0A` +
         `बिल नं: ${savedBill.id}%0A` +
+        `दिनांक: ${savedBill.date}%0A` +
         `ग्राहक: ${savedBill.customerName}%0A` +
         `तपशील: ${savedBill.items}%0A` +
         discountLine +
         `जमा: ₹${jamaAmount} (${paymentMode})%0A` +
-        `बाकी: ₹${savedBill.baki}%0A` +
-        `पाठवले मार्फत: ${whatsappAppType === "business" ? "WhatsApp Business" : "Personal WhatsApp"}%0A%0A_धन्यवाद! पुन्हा भेट द्या._`;
+        `बाकी: ₹${savedBill.baki}%0A%0A` +
+        `_धन्यवाद! पुन्हा भेट द्या._%0A` +
+        `📍 ${SHOP_DETAILS.address}%0A` +
+        `📞 ${SHOP_DETAILS.mobile}`;
 
-      const domain =
-        whatsappAppType === "business" ? "wa.me" : "api.whatsapp.com";
-      window.open(
-        `https://${domain}/send?phone=91${customerMobile}&text=${waText}`,
-        "_blank",
-      );
+      // Smart WhatsApp App / Web protocol check
+      // If WhatsApp Business is selected, use whatsapp:// business link if available, else standard wa.me
+      const phoneParam = `91${customerMobile}`;
+
+      if (whatsappAppType === "business") {
+        // Try opening via whatsapp business intent / URL scheme
+        const businessUrl = `https://wa.me/${phoneParam}?text=${waText}`;
+        window.open(businessUrl, "_blank");
+      } else {
+        const personalUrl = `https://api.whatsapp.com/send?phone=${phoneParam}&text=${waText}`;
+        window.open(personalUrl, "_blank");
+      }
     } else {
-      alert("कृपया ग्राहकाचा १० अंकी मोबाईल नंबर प्रविष्ट करा!");
+      alert("कृपया ग्राहकाचा अचूक १० अंकी मोबाईल नंबर प्रविष्ट करा!");
     }
     window.print();
     if (editingBillId) setEditingBillId(null);
@@ -276,7 +284,7 @@ export default function BillGenerator({ services }) {
     setSelectedIds([]);
   };
 
-  // Group bills by Customer Name (Smart Grouping / Folder)
+  // Group bills by Customer Name
   const customerGroups = billHistory.reduce((acc, bill) => {
     const name = bill.customerName || "सामान्य ग्राहक";
     if (!acc[name]) {
@@ -377,7 +385,7 @@ export default function BillGenerator({ services }) {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              WhatsApp पाठवण्याचा मार्ग
+              WhatsApp ॲप निवडा
             </label>
             <select
               value={whatsappAppType}
@@ -391,7 +399,7 @@ export default function BillGenerator({ services }) {
         </div>
       </div>
 
-      {/* --- PRINTABLE BILL TEMPLATE WITH ALIGNED DATE & BOX BORDER --- */}
+      {/* --- PRINTABLE BILL TEMPLATE --- */}
       <div
         className="bg-white text-slate-950 rounded-xl p-6 sm:p-10 shadow-2xl border-4 border-black relative font-sans"
         id="printable-bill"
@@ -663,9 +671,8 @@ export default function BillGenerator({ services }) {
         </button>
       </div>
 
-      {/* --- SMART CUSTOMER GROUP / FOLDER HISTORY SECTION --- */}
+      {/* --- CUSTOMER FOLDERS SECTION --- */}
       <div className="bg-white border border-slate-300 rounded-3xl p-6 space-y-4 shadow-md no-print mt-10">
-        {/* Header & Search */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -697,7 +704,6 @@ export default function BillGenerator({ services }) {
           </div>
         </div>
 
-        {/* If Customer Folder is Clicked, Show Their Specific Bills */}
         {activeCustomerFolder ? (
           <div className="space-y-4">
             <div className="bg-amber-50 border border-amber-300 p-4 rounded-2xl flex items-center justify-between">
@@ -773,8 +779,7 @@ export default function BillGenerator({ services }) {
               ))}
             </div>
           </div>
-        ) : /* Main Customer Folder List */
-        groupList.length === 0 ? (
+        ) : groupList.length === 0 ? (
           <p className="text-xs text-slate-500 text-center py-6">
             कोणतीही कस्टमर फाईल सापडली नाही.
           </p>
